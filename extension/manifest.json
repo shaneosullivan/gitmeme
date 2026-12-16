@@ -1,16 +1,26 @@
 {
   "name": "GitMeme",
   "version": "2.3",
-  "description": "Easily add memes to your Github comments by simply typing a word after a forward slash, like /shipit",
+  "description": "Easily add memes to your GitHub and GitLab comments by typing a word, like /shipit on GitHub or =shipit on GitLab",
   "manifest_version": 3,
-  "permissions": ["activeTab", "identity", "storage"],
+  "permissions": [
+    "activeTab",
+    "identity",
+    "storage",
+    "scripting",
+    "contextMenus"
+  ],
   "host_permissions": ["https://gitme.me/*", "https://api.giphy.com/"],
+  "optional_host_permissions": ["https://*/*", "http://*/*"],
   "content_scripts": [
     {
       "matches": [
         "https://*.github.com/*",
         "https://github.com/*",
-        "https://git.musta.ch/*"
+        "https://git.musta.ch/*",
+        "https://gitlab.com/*",
+        "https://gitlab.gnome.org/*",
+        "https://salsa.debian.org/*"
       ],
       "css": ["build/style.css"],
       "js": ["build/contentScript.js"]
@@ -18,6 +28,10 @@
   ],
   "action": {
     "default_popup": "popup/index.html"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
   },
   "web_accessible_resources": [
     {
@@ -31,7 +45,7 @@
       "matches": ["*://*/*"]
     }
   ],
-  "minimum_chrome_version": "93",
+  "minimum_chrome_version": "102",
   "background": {
     "service_worker": "build/service_worker.js",
     "scripts": ["build/service_worker.js"]
