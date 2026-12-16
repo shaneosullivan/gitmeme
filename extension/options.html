@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>GitMeme settings</title>
+    <style>
+      body {
+        font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica,
+          Arial, sans-serif;
+        color: #24292f;
+        max-width: 560px;
+        margin: 24px auto;
+        padding: 0 16px;
+      }
+      h1 {
+        font-size: 20px;
+      }
+      h2 {
+        font-size: 15px;
+        margin-top: 24px;
+      }
+      code {
+        background: #f0f0f0;
+        border-radius: 3px;
+        padding: 1px 4px;
+      }
+      form {
+        display: flex;
+        gap: 8px;
+      }
+      input {
+        flex: 1;
+        font: inherit;
+        padding: 4px 8px;
+      }
+      button {
+        font: inherit;
+        cursor: pointer;
+      }
+      ul {
+        padding: 0;
+        list-style: none;
+      }
+      li {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 6px 0;
+        border-bottom: 1px solid #eee;
+      }
+      #status {
+        min-height: 1.5em;
+        color: #57606a;
+      }
+      .muted {
+        color: #57606a;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>GitMeme on self-hosted sites</h1>
+    <p>
+      GitMeme works on github.com, gitlab.com, gitlab.gnome.org and
+      salsa.debian.org out of the box. To use it on a GitHub Enterprise or
+      self-hosted GitLab server, add the server here.
+    </p>
+    <p class="muted">
+      On GitHub, type <code>/shipit</code> on its own line. On GitLab, type
+      <code>=shipit</code> instead, because GitLab uses <code>/</code> for
+      quick actions.
+    </p>
+
+    <h2>Add a site</h2>
+    <form id="add">
+      <input
+        id="origin"
+        type="text"
+        placeholder="https://gitlab.example.com"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <button type="submit">Enable</button>
+    </form>
+    <div id="status"></div>
+
+    <h2>Enabled sites</h2>
+    <ul id="sites"></ul>
+    <p id="none" class="muted">None yet.</p>
+
+    <script src="build/options.js"></script>
+  </body>
+</html>

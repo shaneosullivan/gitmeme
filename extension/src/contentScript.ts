@@ -3,22 +3,19 @@ import createTokenTag, { TokenTagType } from "./createTokenTag";
 import throttle from "./util/throttle";
 import getParentByTagName from "./getParentByTagName";
 import findTextInputs from "./util/findTextInputs";
-import { getGithubInfo, GithubInfo } from "./shared/auth/githubInfo";
+import { getSite, site, SiteUserInfo } from "./site";
 import { API_ROOT_URL, FILE_SIZE_LIMIT_MB } from "./shared/consts";
 import createAuthHeader from "./shared/auth/createAuthHeader";
-import getLoggedInUser from "./shared/auth/getLoggedInUser";
 import { sendEvent, sendPageHit } from "./shared/analytics";
 import fetchApi from "./lib/fetchApi";
 
-let userInfo = null;
-let githubContext = null;
-
-// Get the logged in user from the DOM
-const loggedInUser = getLoggedInUser();
+let userInfo: SiteUserInfo = null;
+let pageContext = null;
 
 function listenToInput(input: HTMLInputElement): {
   input: HTMLElement;
   remove: Function;
+  isActive: () => boolean;
 } {
   let knownTokens = [] as Array<TokenTagType>;
   let toolbarButtonItem;
@@ -26,16 +23,11 @@ function listenToInput(input: HTMLInputElement): {
   let popupIframe = null;
   let isCleanedUp = false;
 
-  const isLoggedIn =
-    userInfo &&
-    userInfo.id &&
-    userInfo.token &&
-    loggedInUser &&
-    loggedInUser.id === userInfo.id;
+  const isLoggedIn = site().isLoggedIn(userInfo);
 
   const updateTokensForInput = throttle(
     () => {
-      let tokens = parseTokens(input.value);
+      let tokens = parseTokens(input.value, site().tokenPrefix);
 
       if (tokens.length > 0) {
         // Filter the tokens that we already know about
@@ -80,16 +72,25 @@ function listenToInput(input: HTMLInputElement): {
     { leading: false }
   );
 
-  let formNode = getParentByTagName(input, "form") as HTMLFormElement;
-  let previewTabButton = formNode
-    ? formNode.querySelector("button.preview-tab")
+  // Only track the form on sites where submitting it posts the comment
+  let formNode = site().usesFormSubmit
+    ? (getParentByTagName(input, "form") as HTMLFormElement)
     : null;
+  let previewTabButton = site().getPreviewButton(input);
 
   function handleInputKeydown(evt: KeyboardEvent) {
     const isSubmitCommand =
       (navigator.platform.match("Mac") ? evt.metaKey : evt.ctrlKey) &&
       evt.key.toLowerCase() === "enter";
     if (isSubmitCommand) {
+      if (!site().usesFormSubmit) {
+        // Swap in the images, then let the site's own keyboard
+        // shortcut post the comment. The paste updates the site's
+        // state synchronously, before its handler runs.
+        processPreSubmit();
+        return;
+      }
+
       evt.preventDefault();
       evt.stopPropagation();
 
@@ -130,29 +131,9 @@ function listenToInput(input: HTMLInputElement): {
 
     const target = evt.target as HTMLElement;
 
-    let isButtonClick = false;
-    let isPrimaryButtonClick = false;
-    let isFooterClick = false;
-
-    let currentNode: HTMLElement = target;
-    while (currentNode) {
-      if (!isButtonClick && currentNode.tagName === "BUTTON") {
-        isButtonClick = true;
-
-        isPrimaryButtonClick =
-          currentNode.getAttribute("data-variant") === "primary";
-      }
-      if (
-        !isFooterClick &&
-        currentNode.getAttribute("data-testid") === "markdown-editor-footer"
-      ) {
-        isFooterClick = true;
-        break;
-      }
-      currentNode = currentNode.parentElement;
-    }
-
-    if (isFooterClick && isPrimaryButtonClick) {
+    // This is a capturing listener, so it runs before the site's
+    // own click handler posts the comment.
+    if (target && target.closest && site().isSubmitClick(target, input)) {
       processPreSubmit(evt);
     }
   }
@@ -237,7 +218,9 @@ function listenToInput(input: HTMLInputElement): {
           knownToken.token.value
         )}"><img src="${
           knownToken.imageUrl
-        }" title="Created by gitme.me with /${knownToken.token.value}"
+        }" title="Created by gitme.me with ${site().tokenPrefix}${
+          knownToken.token.value
+        }"
         alt="${knownToken.token.value}"/></a>`;
         value =
           value.substring(0, knownToken.token.index) +
@@ -257,14 +240,15 @@ function listenToInput(input: HTMLInputElement): {
           body: JSON.stringify({
             image_url: knownToken.imageUrl,
             token: knownToken.token.value,
-            context: githubContext,
+            context: pageContext,
           }),
         });
 
-        if (loggedInUser) {
+        const storageUserId = site().getStorageUserId();
+        if (storageUserId) {
           // Also store the used tokens locally, so they work even when
           // not authorized with the extension.
-          const tokenStorageKey = `image:${loggedInUser.id}_${knownToken.token.value}`;
+          const tokenStorageKey = `image:${storageUserId}_${knownToken.token.value}`;
           chrome.storage.local.set({
             [tokenStorageKey]: knownToken.imageUrl,
           });
@@ -332,7 +316,7 @@ function listenToInput(input: HTMLInputElement): {
       const formData = new FormData();
       formData.append("file", file);
       formData.append("token", tokenValue);
-      formData.append("context", githubContext);
+      formData.append("context", pageContext);
 
       const result = await fetchApi(
         `${API_ROOT_URL}/add_token_by_file`,
@@ -373,11 +357,11 @@ function listenToInput(input: HTMLInputElement): {
       }
 
       const toolbarButton = document.createElement("div");
-      toolbarButton.className = "d-inline-block mr-3 __toolbarButton";
+      toolbarButton.className = `${site().toolbarButtonClassName} __toolbarButton`;
       toolbarButton.title = "Gitmeme";
 
       toolbarButtonItem = document.createElement("button");
-      toolbarButtonItem.className = "toolbar-item __toolbarButtonItem";
+      toolbarButtonItem.className = `${site().toolbarButtonItemClassName} __toolbarButtonItem`;
       toolbarButtonItem.style.backgroundImage = `url(${chrome.runtime.getURL(
         "assets/icon-48x48.png"
       )})`;
@@ -396,7 +380,7 @@ function listenToInput(input: HTMLInputElement): {
         togglePopupIframe();
       });
 
-      toolbarNode.appendChild(toolbarButton);
+      site().insertToolbarButton(toolbarNode, toolbarButton);
     } else {
       console.log("no toolbar button for input ", input);
     }
@@ -555,7 +539,7 @@ function listenToInput(input: HTMLInputElement): {
         const token = text.substring(idx + marker.length, markerEnd);
         text =
           text.substring(0, tagStart) +
-          `/${token}` +
+          `${site().tokenPrefix}${token}` +
           text.substring(tagEnd + 4);
         input.value = text;
       } else {
@@ -590,7 +574,7 @@ function listenToInput(input: HTMLInputElement): {
 
   if (formNode) {
     addGuardedEvt(formNode, "submit", processPreSubmit, true /* useCapture */);
-  } else {
+  } else if (site().usesFormSubmit) {
     // If there's no form, let's add listeners directly to the
     addSubmitButtonOverlays(input);
   }
@@ -598,7 +582,7 @@ function listenToInput(input: HTMLInputElement): {
   if (formNode) {
     addToolbarButton(formNode);
     formNode.addEventListener("submit", processPreSubmit, true);
-  } else {
+  } else if (site().usesFormSubmit) {
     // If there's no form, let's add listeners directly to the
     addSubmitButtonOverlays(input);
   }
@@ -625,23 +609,23 @@ function listenToInput(input: HTMLInputElement): {
   const ret = {
     input,
     remove: cleanUp,
+    // False once the tokens have been submitted. Some sites (GitLab) reuse
+    // the same textarea for the next comment, so it must be listened to again.
+    isActive: () => !isCleanedUp,
   };
   return ret;
 }
 
-const metaTag = document.head.querySelector('meta[property="og:site_name"]');
-
-// Need to support Github Enterprise too, so check that the page is in fact Github
-if (
-  metaTag &&
-  metaTag["content"] &&
-  metaTag["content"].toLowerCase().startsWith("github")
-) {
-  getGithubInfo().then((localUserInfo: GithubInfo) => {
-    userInfo = localUserInfo;
-    githubContext = localUserInfo.context;
-    findTextInputs(listenToInput);
-  });
+// Only run on pages that are actually GitHub or GitLab. This also covers
+// self-hosted instances the user has enabled at runtime.
+if (getSite()) {
+  site()
+    .getUserInfo()
+    .then((localUserInfo: SiteUserInfo) => {
+      userInfo = localUserInfo;
+      pageContext = localUserInfo.context;
+      findTextInputs(listenToInput, site().isEditorTextarea);
+    });
 
   sendPageHit("inline");
 }

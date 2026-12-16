@@ -1,23 +1,24 @@
 interface Listener {
   input: HTMLElement;
   remove: Function;
+  isActive: () => boolean;
 }
 
+import { site } from "../site";
+
 export default function findTextInputs(
-  listenToInput: (node: HTMLElement) => Listener
+  listenToInput: (node: HTMLElement) => Listener,
+  isEditorTextarea: (node: HTMLElement) => boolean
 ) {
-  const ids = ["new_comment_field", "issue_body"];
-
-  const inputsById = Array.from(
-    document.querySelectorAll(ids.map(id => `#${id}`).join(","))
-  ).filter(input => !!input);
-
-  const allInputs = inputsById;
+  const allInputs: Array<Element> = site()
+    .getInitialInputs()
+    .filter(input => !!input);
 
   // If the cursor is already focused in a text area, get to work!
   if (
     document.activeElement &&
     document.activeElement.tagName.toLowerCase() === "textarea" &&
+    isEditorTextarea(document.activeElement as HTMLElement) &&
     !allInputs.some(input => input === document.activeElement)
   ) {
     allInputs.push(document.activeElement);
@@ -32,10 +33,12 @@ export default function findTextInputs(
     if (
       tagName &&
       tagName.toLowerCase() === "textarea" &&
+      isEditorTextarea(node) &&
       !listeners.some(listener => {
-        return listener.input === node;
+        return listener.input === node && listener.isActive();
       })
     ) {
+      listeners = listeners.filter(listener => listener.input !== node);
       listeners.push(listenToInput(node));
     }
   });
@@ -52,6 +55,9 @@ function validateListeners(listeners: Array<Listener>): Array<Listener> {
   const newListeners = listeners.filter(listener => {
     // A Node's offsetParent is null if it or any of its
     // parent nodes are hidden.  Handy!
+    if (!listener.isActive()) {
+      return false;
+    }
     if (!listener.input.offsetParent) {
       listener.remove();
       return false;

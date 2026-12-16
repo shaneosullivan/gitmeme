@@ -413,6 +413,23 @@
   padding-right: 2px;
 }
 
+/* GitLab: match the size of its own toolbar buttons */
+.__gitlabToolbarItem.__toolbarButtonItem {
+  background-color: transparent;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 20px;
+  border-radius: 4px;
+  cursor: pointer;
+  height: 32px;
+  margin-top: 0 !important;
+  width: 32px;
+}
+
+.__gitlabToolbarItem.__toolbarButtonItem:hover {
+  background-color: rgba(0, 0, 0, 0.06);
+}
+
 .__popupIframe {
   border: 0;
   box-shadow: 0 5px 15px 0 rgba(0, 0, 0, 0.07),

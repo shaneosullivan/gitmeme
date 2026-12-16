@@ -1,6 +1,6 @@
 import * as React from "../lib/react";
 import TokenModalImage from "./TokenModalImage";
-import getGithubContext from "../shared/auth/getGithubContext";
+import { site } from "../site";
 import { FILE_SIZE_LIMIT_MB } from "../shared/consts";
 const { useState, useRef, useEffect } = React;
 
@@ -61,7 +61,7 @@ export default function TokenModal(props: Props) {
 
   const canAddNewImage = !!props.onAddNewImage;
   const modalImagesRef = useRef();
-  const pageContext = getGithubContext();
+  const pageContext = site().getContext();
 
   function handleAddNew() {
     setIsAddingNew(true);
@@ -143,7 +143,11 @@ export default function TokenModal(props: Props) {
   function renderEmpty() {
     return (
       <div className="__tokenModalEmpty">
-        No memes found for <strong>/{props.tokenValue}</strong>
+        No memes found for{" "}
+        <strong>
+          {site().tokenPrefix}
+          {props.tokenValue}
+        </strong>
       </div>
     );
   }
@@ -158,7 +162,12 @@ export default function TokenModal(props: Props) {
           content = (
             <div>
               <div>
-                To add a new meme for <strong>/{props.tokenValue}</strong>,
+                To add a new meme for{" "}
+                <strong>
+                  {site().tokenPrefix}
+                  {props.tokenValue}
+                </strong>
+                ,
                 upload an image below. If you'd like to find or make a meme, you
                 can use one of these sites
               </div>
@@ -238,7 +247,7 @@ export default function TokenModal(props: Props) {
             `Failed to add the new image. ${
               error
                 ? error
-                : "The hosting site may be preventing it from loading on Github.com."
+                : "The hosting site may be preventing it from loading on this site."
             }` + " Please try to find the image on another web host."
           );
         }

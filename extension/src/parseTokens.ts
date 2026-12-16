@@ -3,10 +3,16 @@ export interface Token {
   value: string;
 }
 
-// Find all words beginning with "/"
-const regex = /(?<!\w)\/\w+/g;
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&");
+}
 
-export default function parseTokens(str: string): Array<Token> {
+// Find all words beginning with the prefix, e.g. "/" for "/shipit"
+export default function parseTokens(
+  str: string,
+  prefix: string = "/"
+): Array<Token> {
+  const regex = new RegExp(`(?<!\\w)${escapeRegExp(prefix)}\\w+`, "g");
   const ret = [];
 
   let match: RegExpExecArray;

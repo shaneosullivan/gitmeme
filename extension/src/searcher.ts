@@ -1,7 +1,7 @@
 // import fetch from "node-fetch";
 import { API_ROOT_URL } from "./shared/consts";
 import createAuthHeader from "./shared/auth/createAuthHeader";
-import { getGithubInfo } from "./shared/auth/githubInfo";
+import { site } from "./site";
 
 const GIPHY_API_KEY = "I5ysXzZG4OIoiMD99Tz7v6AGN9uzGWpr";
 
@@ -49,10 +49,11 @@ export default async function searcher(tokenValue): Promise<Array<string>> {
       resolve(filterToRemoveIdenticalImages(results));
     }
 
-    const userInfo = await getGithubInfo();
+    const userInfo = await site().getUserInfo();
+    const storageUserId = site().getStorageUserId();
 
-    if (userInfo && userInfo.id) {
-      const tokenStorageKey = `image:${userInfo.id}_${tokenValue}`;
+    if (storageUserId) {
+      const tokenStorageKey = `image:${storageUserId}_${tokenValue}`;
       chrome.storage.local.get([tokenStorageKey], (localResults: any) => {
         localComplete = true;
         if (localResults[tokenStorageKey]) {
@@ -70,9 +71,10 @@ export default async function searcher(tokenValue): Promise<Array<string>> {
     )}&context=${encodeURIComponent(userInfo.context || "")}`;
 
     fetch(gitmemeUrl, {
-      headers: {
-        ...createAuthHeader(userInfo.id, userInfo.token),
-      },
+      headers:
+        userInfo.id && userInfo.token
+          ? { ...createAuthHeader(userInfo.id, userInfo.token) }
+          : {},
     })
       .then(function (response) {
         if (!response.ok) {
